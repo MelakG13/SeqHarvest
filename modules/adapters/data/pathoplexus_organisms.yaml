@@ -1,0 +1,225 @@
+# Pathoplexus (LAPIS) organism slugs. Pathoplexus has no public organism-list endpoint, so this registry
+# is data, not code: add new slugs here when Pathoplexus launches them. taxids = NCBI Virus TaxIDs seen in each
+# organism's records on 2026-12-18 (used to map a user's taxon request onto a slug).
+organisms:
+  mpox:
+    taxids:
+    - 10244
+    - 3431483
+    - 243803
+    - 619591
+    n_records_when_built: 18649
+    aliases:
+    - monkeypox virus
+    - monkeypox
+    - mpox virus
+  ebola-zaire:
+    taxids:
+    - 186538
+    - 1570291
+    - 128952
+    - 128947
+    - 3052462
+    n_records_when_built: 12106
+    aliases:
+    - zaire ebolavirus
+    - ebola virus
+    - ebola
+  ebola-sudan:
+    taxids:
+    - 186540
+    - 428691
+    - 428692
+    - 428693
+    - 1216927
+    n_records_when_built: 636
+    aliases:
+    - sudan ebolavirus
+    - sudan virus
+  marburg:
+    taxids:
+    - 3052505
+    - 378830
+    - 378809
+    - 378831
+    - 33727
+    - 1126254
+    - 448086
+    n_records_when_built: 630
+    aliases:
+    - marburg virus
+    - marburgvirus
+  west-nile:
+    taxids:
+    - 11082
+    - 11077
+    - 3048448
+    - 2421440
+    - 2421439
+    - 307044
+    - 406269
+    - 449277
+    - 449278
+    - 449279
+    - 449280
+    - 598672
+    - 598673
+    - 598674
+    - 598675
+    n_records_when_built: 30224
+    aliases:
+    - west nile virus
+    - wnv
+  cchf:
+    taxids:
+    - 3052518
+    - 170517
+    - 154120
+    - 402052
+    - 402369
+    - 402370
+    - 402371
+    - 402372
+    - 402373
+    - 3391156
+    n_records_when_built: 8819
+    aliases:
+    - crimean-congo hemorrhagic fever virus
+    - crimean-congo
+  rsv-a:
+    taxids:
+    - 208893
+    - 11250
+    - 12814
+    - 1439707
+    - 3049954
+    - 208895
+    - 410078
+    - 410234
+    - 410235
+    - 410236
+    - 410237
+    - 410238
+    - 410239
+    - 410240
+    - 2913643
+    - 1545854
+    - 1545855
+    - 1545856
+    - 1545857
+    - 1868215
+    - 2654514
+    - 2654515
+    - 2654516
+    - 2654517
+    n_records_when_built: 60441
+    aliases:
+    - respiratory syncytial virus a
+    - hrsv-a
+  rsv-b:
+    taxids:
+    - 208895
+    - 11250
+    - 12814
+    - 1615611
+    - 3049954
+    - 208893
+    - 253182
+    - 2974723
+    - 410241
+    - 410242
+    - 410243
+    - 410244
+    - 410245
+    - 410246
+    - 410247
+    - 410248
+    - 410249
+    - 410250
+    - 410251
+    - 1439707
+    - 11251
+    n_records_when_built: 45616
+    aliases:
+    - respiratory syncytial virus b
+    - hrsv-b
+  hmpv:
+    taxids:
+    - 162145
+    - 3048148
+    - 3037664
+    - 3037665
+    - 694067
+    n_records_when_built: 27118
+    aliases:
+    - human metapneumovirus
+    - metapneumovirus
+  measles:
+    taxids:
+    - 170528
+    - 11234
+    - 170525
+    - 262307
+    - 170526
+    - 170527
+    - 170529
+    - 170523
+    - 169533
+    - 171264
+    - 11235
+    - 70149
+    - 132484
+    - 132487
+    - 151529
+    - 151530
+    - 151531
+    - 170524
+    - 464877
+    - 471908
+    - 471918
+    - 155538
+    - 36408
+    - 132485
+    - 151532
+    n_records_when_built: 33804
+    aliases:
+    - measles virus
+    - measles morbillivirus
+  dengue:
+    taxids:
+    - 11053
+    - 11060
+    - 11069
+    - 11070
+    - 12637
+    - 3052464
+    - 31634
+    n_records_when_built: 90562
+    aliases:
+    - dengue virus
+  zika:
+    taxids:
+    - 64320
+    - 3048459
+    n_records_when_built: 3130
+    aliases:
+    - zika virus
+  chikungunya:
+    taxids:
+    - 37124
+    - 3426298
+    - 466217
+    - 1224095
+    - 1224303
+    n_records_when_built: 11606
+    aliases:
+    - chikungunya virus
+  yellow-fever:
+    taxids:
+    - 11089
+    - 11090
+    - 617102
+    - 3046277
+    n_records_when_built: 2392
+    aliases:
+    - yellow fever virus

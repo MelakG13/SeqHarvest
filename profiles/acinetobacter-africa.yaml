@@ -1,0 +1,79 @@
+# Exhaustive profile for Acinetobacter baumannii WGS in Africa.
+# Retrieves all records matching the configured discovery and filtering criteria.
+ncbi:
+  email: ""
+  api_key: ""
+  max_retries: 5
+
+organism:
+  names:
+    - Acinetobacter baumannii
+  taxids:
+    - 470
+  groups: {}
+  selected_groups: []
+  all_organisms: false
+
+geography:
+  continent: Africa
+  countries: []
+  publication_evidence_file: ../data/geography_publication_evidence.yaml
+
+search:
+  sources:
+    - ENA
+    - NCBI
+  discovery_mode: exhaustive
+  ena_requests_per_second: 2
+  ncbi_requests_per_second: null
+  library_strategy: WGS
+  library_layout: ANY
+  platforms: []
+  sequencing_technologies: []
+  instrument_platforms: []
+  instrument_models: []
+  max_results: null
+  cache_ttl_hours: 24
+  exclude_missing_fastq: false
+  library_source: ""
+  library_selection: ""
+
+filters:
+  min_read_count: null
+  exclude_zero_reads: false
+  min_read_length: null
+  max_read_length: null
+  min_file_size: null
+  max_file_size: null
+
+date_filter:
+  field: collection
+  missing: include
+
+download:
+  threads: 2
+  batch_size: 50
+  max_retries: 5
+  connect_timeout_seconds: 30
+  read_timeout_seconds: 600
+  backoff_initial_seconds: 1
+  backoff_max_seconds: 30
+  ncbi_fallback: true
+  auto_approve: false
+  skip_existing: true
+  force_redownload: false
+  retry_failed: false
+  selected_runs: []
+  select_runs_file: null
+  conversion_threads: 4
+  temp_dir: null
+  sra_cache_dir: null
+  prefetch_command: prefetch
+  fasterq_command: fasterq-dump
+  pigz_command: pigz
+  gzip_command: gzip
+
+output:
+  base_dir: acinetobacter-africa
+  log_dir: logs
+  directory_structure: "{continent}/{country}/{organism}/FASTQ"

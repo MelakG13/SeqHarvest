@@ -1,0 +1,154 @@
+# Public sequencing data discovery pipeline configuration.
+# Provide NCBI credentials through NCBI_EMAIL and NCBI_API_KEY environment variables.
+
+ncbi:
+  email: ""
+  api_key: ""
+  max_retries: 5
+
+organism:
+  names: []
+  taxids: []
+  groups: {}                       # Named user-defined sets: {names: [...], taxids: [...]}
+  selected_groups: []
+  all_organisms: false
+
+geography:
+  continent: ""
+  countries: []
+  publication_evidence_file: data/geography_publication_evidence.yaml
+
+search:
+  sources: ["ENA", "NCBI"]         # legacy `search` command only; `genomes` chooses repositories with `repositories:`
+  discovery_mode: exhaustive
+  ncbi_discovery_route: auto       # auto, sra, or biosample_first
+  ena_requests_per_second: 2
+  bounded_overfetch: 5         # bounded searches with geography fetch max_results x this many ENA candidates before local re-checks
+  ncbi_country_prefilter: auto # true|false|auto: BioSample geo_loc_name pre-filter, same rule as ENA
+  ena_country_prefilter: auto  # true|false|auto: auto = ENA server-side country pre-filter for bounded searches only
+  ena_date_prefilter: auto     # true|false|auto: server-side collection-date pre-filter; auto = bounded searches only (partial dates may be lost server-side)
+  ncbi_history: auto           # auto|true|false: Entrez history; auto falls back to history-free UID paging
+  ena_lookup_batch_size: 200   # accessions per ENA sample/study lookup; lower it behind restrictive proxies
+  ncbi_requests_per_second: null # null uses NCBI's 3/s default or 10/s with API key
+  library_strategy: ""               # "" = any (WGS, AMPLICON, RNA-Seq, ...)
+  library_layout: "ANY"            # ANY, PAIRED, or SINGLE
+  platforms: []                    # Empty means all platforms
+  sequencing_technologies: []      # e.g. SHORT_READ, LONG_READ
+  instrument_platforms: []          # e.g. ILLUMINA, OXFORD_NANOPORE
+  instrument_models: []
+  max_results: null                # null means no configured cap
+  cache_ttl_hours: 24
+  exclude_missing_fastq: false
+  library_source: ""
+  library_selection: ""
+
+filters:
+  min_read_count: null
+  max_read_count: null
+  exclude_zero_reads: false
+  min_read_length: null
+  max_read_length: null
+  min_file_size: null              # bytes
+  max_file_size: null              # bytes
+  collection_date_from: null
+  collection_date_to: null
+  submission_date_from: null
+  submission_date_to: null
+  release_date_from: null
+  release_date_to: null
+  update_date_from: null
+  update_date_to: null
+
+date_filter:
+  field: collection                 # collection, submission, release, update
+  missing: exclude                 # include or exclude when a date interval is active
+
+# Resource limits. Everything here is optional: "auto" (or omitting a key) detects the machine and
+# keeps a safety margin. Precedence: CLI flag > PIPELINE_* environment variable > this section > auto.
+# See docs/RESOURCES.md and `python pipeline.py resources`.
+resources:
+  max_cpus: auto                   # --max-cpus / PIPELINE_MAX_CPUS
+  max_memory: auto                 # --max-memory / PIPELINE_MAX_MEMORY      e.g. 32GB
+  max_processes: auto              # --max-processes / PIPELINE_MAX_PROCESSES (concurrent SRA conversions)
+  download_threads: auto           # --download-threads / PIPELINE_DOWNLOAD_THREADS (alias --threads)
+  threads_per_process: auto        # --threads-per-process / PIPELINE_THREADS_PER_PROCESS (alias --conversion-threads)
+
+download:
+  threads: auto                    # concurrent downloads; an explicit number here is honoured
+  assumed_run_gb: 2                # disk preflight: size assumed for runs whose size the repository does not report
+  min_free_gb: 1                   # refuse to start a download that would leave less free space than this plus its estimated size
+  batch_size: 50
+  max_retries: 5
+  connect_timeout_seconds: 30
+  read_timeout_seconds: 600
+  backoff_initial_seconds: 1
+  backoff_max_seconds: 30
+  # HTTP retry policy (docs/REPOSITORIES.md "Download repair and HTTP retries")
+  max_429_retries: 6               # HTTP 429: exponential backoff, honours Retry-After
+  max_403_retries: 3               # HTTP 403 only when there is evidence it is transient (Retry-After, rate-limit text, earlier success on the host)
+  retry_403_unverified: 1          # confirmation retries for a 403 without such evidence (0 = fail at once); never bypasses access controls
+  retry_after_max_seconds: 300     # a longer Retry-After is capped to this
+  max_verification_retries: 2      # re-downloads of a file that fails checksum/size/FASTQ validation (the bad copy is kept as .invalid)
+  verify_on_resume: checksum       # none | exists | size | checksum: how a restart re-checks files already marked DOWNLOADED.
+                                   # checksum (default) recomputes md5 (~0.5 GB/s) and detects same-size corruption; size is faster but blind to it.
+                                   # per run: --verify-on-resume size
+  ncbi_fallback: true
+  auto_approve: false              # Require explicit --yes or interactive confirmation
+  skip_existing: true
+  force_redownload: false
+  retry_failed: false
+  selected_runs: []
+  select_runs_file: null
+  conversion_threads: auto         # threads per SRA conversion
+  temp_dir: null
+  sra_cache_dir: null
+  prefetch_command: "prefetch"
+  fasterq_command: "fasterq-dump"
+  pigz_command: "pigz"
+  gzip_command: "gzip"
+
+output:
+  # Runtime output (downloads, reports, databases, logs) is never written inside this repository.
+  # null = the default output root: $PIPELINE_OUTPUT_DIR, else a folder next to the checkout (<checkout>/../pipeline_output),
+  # else ~/pathogen_retrieval_output when pip-installed. A relative path here is placed under that root;
+  # --output-dir overrides everything. See docs/INSTALL.md.
+  base_dir: null
+  log_dir: "logs"
+  directory_structure: "{continent}/{country}/{organism}/FASTQ"
+
+# ---- Universal retrieval (genomes / assemblies / metadata) --------------------------------------
+# Used by `python pipeline.py genomes`. Raw reads use the search/download commands above.
+repositories: [all]                # all | auto | any of: ncbi_datasets, ncbi_virus, pathoplexus, bvbrc, ena, ncbi_sra, ddbj
+                                   # raw reads: ena, ncbi_sra, ddbj (or the group "reads"); "all" searches every applicable one
+data_types: [genome, assembly]     # genome | assembly | metadata | raw_reads
+repository_priority: [NCBI_Virus, NCBI_Datasets, Pathoplexus, BV-BRC, ENA, NCBI_SRA, DDBJ]   # which duplicate is downloaded
+dates:                             # all optional; partial dates ("2019", "2019-05") are treated as intervals
+  collection_date: {start: null, end: null}
+  submission_date: {start: null, end: null}
+  last_updated:    {start: null, end: null}
+# geography: leave empty (global) or use any combination:
+#   scope: global | continents: [Africa] | regions: ["Eastern Africa"] | countries: [Kenya, Ethiopia]
+# filters (all optional): host, isolation_source, min_genome_length, max_genome_length, assembly_level,
+#   refseq_only, reference_only, min_completeness, include_restricted (Pathoplexus restricted data; default false)
+
+# Accession reconciliation: runs found in only one repository are looked up by accession in the other raw-read repositories.
+# Results are kept apart from the search results (reports/reconciliation.tsv, discovery_method=reconciliation).
+reconciliation:
+  enabled: true                    # --reconcile on|off
+  repositories: auto               # auto = every other applicable raw-read repository, or a list of names
+  max_accessions: null             # refuse to reconcile more single-repository runs than this (null = no limit)
+  batch_size: 40                   # accessions per ENA/NCBI request
+  chunk_size: 400                  # accessions per saved step: results are stored after every chunk, so a later failure loses nothing
+  cache_days: 7                    # a "not_found" answer is reused on resume for this long (found is always reused; could_not_check is never cached)
+  max_failed_chunks: 2             # consecutive failed chunks before a repository is marked unavailable for the rest of the run
+
+# OPTIONAL expanded discovery (off by default; --expand-discovery): other runs of the BioProjects/BioSamples the search found.
+expanded_discovery:
+  enabled: false
+  scope: [bioproject, biosample]
+  repositories: auto
+  max_runs: 2000                   # per project; larger projects are cut and reported as truncated
+  batch_size: 20
+  # taxonomy hierarchy (NCBI Taxonomy, cached in <output>/database/taxonomy_cache.json) decides whether a record's organism is
+  # the queried taxon or a descendant of it; set taxonomy: {enabled: false} to skip it (organisms then become taxonomy_relationship_unverified)
+  download: confirmed              # confirmed | all : records whose organism/geography is missing or conflicting are listed, not downloaded, unless "all"

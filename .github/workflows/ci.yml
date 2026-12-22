@@ -1,0 +1,22 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: {python-version: ["3.10", "3.12"]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python-version }}"}
+      - run: pip install -e '.[test]'
+      - run: python -m pytest -q          # offline tests only; live tests need RUN_LIVE=1
+  secrets-and-data-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail if data or credentials are tracked
+        run: |
+          if git ls-files | grep -E '\.(fastq|fq|fasta|fa|fna|sra|sqlite|db)(\.gz)?$|(^|/)\.env'; then echo "data/credential file tracked"; exit 1; fi

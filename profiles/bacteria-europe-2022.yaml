@@ -1,0 +1,11 @@
+# Example: one bacterial species, one continent, one collection year - genomes AND raw reads.
+#   python pipeline.py genomes --config profiles/bacteria-europe-2022.yaml --metadata-only
+# Drop max_results (set it to null) for an exhaustive retrieval.
+organism: {names: ["Salmonella enterica"]}
+data_types: [genome, assembly, raw_reads]
+repositories: [all]
+geography: {continents: [Europe]}
+dates: {collection_date: {start: "2022-01", end: "2022-12"}}
+date_filter: {missing: exclude}
+search: {max_results: 100, library_strategy: WGS, platforms: [ILLUMINA]}
+output: {base_dir: salmonella-europe-2022}

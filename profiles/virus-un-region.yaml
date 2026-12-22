@@ -1,0 +1,8 @@
+# Example: a virus within a UN sub-region; explicit decision for records that have no country.
+#   python pipeline.py genomes --config profiles/virus-un-region.yaml --metadata-only
+organism: {names: ["Dengue virus"]}
+data_types: [genome]
+repositories: [ncbi_virus, pathoplexus, bvbrc]
+geography: {regions: ["South-eastern Asia"], missing: exclude}   # missing: include keeps country-less records where the repository allows it
+search: {max_results: 200}
+output: {base_dir: dengue-sea}

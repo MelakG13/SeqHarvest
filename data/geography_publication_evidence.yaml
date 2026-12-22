@@ -1,0 +1,39 @@
+version: 1
+description: >
+  Curated sample-level publication evidence for biological sample origin.
+  Evidence must identify an individual sample, not merely a study.
+
+evidence:
+  - run_accession: ERR5173545
+    biosample_accession: SAMEA7853214
+    sample_identifiers:
+      - HBG-L1-1
+      - HBG-L1 (1)
+    country: Libya
+    publication:
+      title: Molecular Epidemiology of Carbapenem-Resistant Acinetobacter baumannii Isolates from Northern Africa and the Middle East
+      doi: 10.3390/antibiotics10030291
+      pmid: "33799540"
+      pmc: PMC8002098
+    evidence:
+      type: publication_sample_level
+      section: Materials and Methods
+      text: "HBG-L1 (1) from Libya."
+    confidence: high
+
+  - run_accession: ERR5173547
+    biosample_accession: SAMEA7853215
+    sample_identifiers:
+      - HBG-L2-9
+      - HBG-L2 (9)
+    country: Libya
+    publication:
+      title: Molecular Epidemiology of Carbapenem-Resistant Acinetobacter baumannii Isolates from Northern Africa and the Middle East
+      doi: 10.3390/antibiotics10030291
+      pmid: "33799540"
+      pmc: PMC8002098
+    evidence:
+      type: publication_sample_level
+      section: Materials and Methods
+      text: "HBG-L2 (9) from Libya."
+    confidence: high

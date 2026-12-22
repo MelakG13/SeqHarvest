@@ -1,0 +1,87 @@
+# Global raw-read retrieval. Pick organisms with --organism/--taxid or keep the pathogen groups below.
+# Pathogen panel (global by default). Choose organisms with --organism/--taxid, or keep the groups below.
+# Restrict geography with --country / --continent / --region; leave empty for worldwide.
+ncbi: {email: "", api_key: "", max_retries: 5}
+
+organism:
+  names: []
+  taxids: []
+  all_organisms: false
+  # TaxIDs below were each verified against ENA's taxonomy on 2026-12-18.
+  # tax_tree(ID) in ENA includes every strain/subspecies/serovar below the ID.
+  selected_groups: [bacteria, viruses, parasites, fungi]
+  groups:
+    bacteria:
+      taxids: [470, 573, 562, 590, 620, 287, 1280, 1313, 1314, 1773, 1769, 520, 485, 487, 666, 197, 210, 727, 446, 32008, 138, 780, 1350, 1637, 1491, 1496, 1392, 632, 1717, 171, 234, 263, 813]
+      # Acinetobacter baumannii, K. pneumoniae, E. coli, Salmonella, Shigella, P. aeruginosa,
+      # S. aureus, S. pneumoniae, S. pyogenes, M. tuberculosis complex, M. leprae, B. pertussis,
+      # N. gonorrhoeae, N. meningitidis, V. cholerae, Campylobacter, H. pylori, H. influenzae,
+      # Legionella, Burkholderia, Borrelia, Rickettsia, Enterococcus, Listeria, C. botulinum,
+      # C. difficile, B. anthracis, Y. pestis, C. diphtheriae, Leptospira, Brucella,
+      # F. tularensis, C. trachomatis
+    viruses:
+      taxids: [11676, 11709, 12637, 10407, 10298, 12814, 11320, 11520, 10244, 64320, 186538, 11588, 11089, 2697049, 37124, 138948, 10566, 11234]
+      # HIV-1, HIV-2, Dengue, HBV, HSV-1, RSV, Influenza A/B, Monkeypox, Zika, Ebola (Zaire),
+      # Rift Valley fever, Yellow fever, SARS-CoV-2, Chikungunya, Enterovirus A, HPV, Measles.
+      # Not resolvable in ENA taxonomy by the IDs I tried (add yourself with --taxid):
+      # HCV, Lassa, Marburg, poliovirus.
+    parasites:
+      taxids: [5820, 5690, 5658, 6183, 6293, 6282, 5811, 5741, 5759]
+      # Plasmodium, Trypanosoma, Leishmania, Schistosoma, W. bancrofti, O. volvulus,
+      # Toxoplasma, Giardia, Entamoeba
+    fungi:
+      taxids: [5206, 5476, 498019, 5052, 5036]
+      # Cryptococcus, C. albicans, C. auris, Aspergillus, Histoplasma
+
+geography:
+  continent: ""
+  countries: []
+  publication_evidence_file: ../data/geography_publication_evidence.yaml
+
+search:
+  sources: [ENA, NCBI]
+  discovery_mode: exhaustive
+  ena_requests_per_second: 2
+  library_strategy: ""            # "" = all strategies (WGS, WGA, AMPLICON, RNA-Seq ...); set WGS to restrict
+  library_layout: ANY
+  platforms: []
+  sequencing_technologies: []
+  instrument_platforms: []
+  instrument_models: []
+  max_results: null
+  cache_ttl_hours: 24
+  exclude_missing_fastq: true
+  library_source: ""
+  library_selection: ""
+
+filters:
+  collection_date_from: null      # e.g. 2015-01-01
+  collection_date_to: null
+  exclude_zero_reads: true
+  min_read_count: null
+
+date_filter: {field: collection, missing: include}
+
+download:
+  threads: 8
+  batch_size: 50
+  max_retries: 5
+  connect_timeout_seconds: 30
+  read_timeout_seconds: 600
+  backoff_initial_seconds: 2
+  backoff_max_seconds: 60
+  ncbi_fallback: true
+  auto_approve: false
+  skip_existing: true
+  force_redownload: false
+  retry_failed: true
+  conversion_threads: 4
+  prefetch_command: prefetch
+  fasterq_command: fasterq-dump
+  pigz_command: pigz
+  gzip_command: gzip
+
+output:
+  base_dir: pathogen-panel
+  log_dir: logs
+  directory_structure: "{continent}/{country}/{organism}/FASTQ"

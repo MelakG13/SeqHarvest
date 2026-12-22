@@ -1,0 +1,105 @@
+# ---------- local archive and runtime data: never in Git ----------
+/_local_archive/
+/_to_delete/
+/.cleanup-quarantine/
+# Runtime output / research data (users choose their own output directories; these are the defaults)
+/results/
+/validation_runs/
+/short_reads/
+/long_reads/
+/cache/
+/metadata/
+/reports/
+/logs/
+/downloads/
+/sra_cache/
+/data/cache/
+/data/reports/
+/out/
+/tmp/
+/resources.config
+# Sequence and large data files anywhere
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.fasta
+*.fasta.gz
+*.fa
+*.fa.gz
+*.fna
+*.fna.gz
+*.faa
+*.gbk
+*.gff
+*.gff3
+*.sra
+*.sralite
+*.bam
+*.cram
+*.vcf
+*.vcf.gz
+*.part
+*.corrupt
+# quarantined invalid downloads (kept for inspection, never committed)
+*.invalid
+*.invalid.json
+*.invalid.[0-9]*
+*.part-invalid*
+*.unverified-*
+*.zip
+*.tar
+*.tar.gz
+*.sif
+# Databases and caches
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+*.tmp
+*.swp
+# Credentials and local config
+.env
+.env.*
+*.key
+*.pem
+secrets*
+**/api_key*
+config.local.yaml
+*.local.yaml
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# Nextflow / containers
+.nextflow/
+.nextflow.log*
+work/
+trace.txt*
+timeline.html*
+report.html*
+dag.*
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+# Backups and accidental files
+*.bak
+*.before_*
+*.pre_*
+/-*
+# Small test fixtures are the one exception
+!tests/data/**
+!data/geography_publication_evidence.yaml

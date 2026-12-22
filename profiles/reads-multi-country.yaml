@@ -1,0 +1,8 @@
+# Example: raw reads only, several countries, both read sources (ENA and NCBI SRA), long-read platforms.
+#   python pipeline.py genomes --config profiles/reads-multi-country.yaml --metadata-only
+organism: {taxids: [573]}                 # Klebsiella pneumoniae (any rank is accepted: species, genus, family, ...)
+data_types: [raw_reads]
+repositories: [reads]
+geography: {countries: [Brazil, India, "Viet Nam"]}
+search: {sources: [ENA, NCBI], library_strategy: WGS, platforms: [OXFORD_NANOPORE, PACBIO_SMRT], max_results: 50}
+output: {base_dir: kpneumoniae-longreads}

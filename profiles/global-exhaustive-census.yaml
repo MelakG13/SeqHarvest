@@ -1,0 +1,11 @@
+# Example: EXHAUSTIVE worldwide retrieval of one pathogen (no max_results => every record is paged through and stored
+# in a SQLite database, so memory stays flat; an interrupted run restarts with the same command).
+#   python pipeline.py genomes --config profiles/global-exhaustive-census.yaml --metadata-only    # first: metadata and counts
+#   python pipeline.py genomes --config profiles/global-exhaustive-census.yaml --yes              # then download (check disk space!)
+organism: {names: ["Measles morbillivirus"]}
+data_types: [genome]
+repositories: [all]
+geography: {scope: global}
+search: {max_results: null}
+download: {threads: 4, min_free_gb: 20}
+output: {base_dir: measles-global}

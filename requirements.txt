@@ -1,0 +1,11 @@
+# Runtime (only what the active code imports; see AUDIT2_20261218.md)
+pandas>=2.0
+requests>=2.31
+pyyaml>=6.0
+country-converter>=1.3.1
+pycountry-convert>=0.7.2
+pycountry>=22.3
+openpyxl>=3.1
+
+# Dev / testing
+pytest>=7.4
