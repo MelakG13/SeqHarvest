@@ -18,7 +18,7 @@
 | Discovery status is `INCOMPLETE_LIMIT_REACHED` | The configured bounded sample was reached; this is not a resumable interruption. Start a new `--refresh` search with a larger `--max-results` value if needed. |
 | Resume repeats or misses records after a long interruption | ENA offsets are not reliable, so ENA resume replays the query and skips committed records. If NCBI history expires, the query is replayed from offset zero; SQLite accession uniqueness prevents duplicate rows and completed metadata enrichment is reused. A persistent invalid/empty RunInfo response remains incomplete rather than advancing over an unverified position. |
 | Large search uses substantial memory | Provider pages are staged and reconciled incrementally, but the current filter/export workflow materializes the final canonical results. Use a smaller `--max-results` cap when practical. |
-| `universal-wgs` command is not found | Activate the virtual environment where the project was installed, or run `python pipeline.py --help` from the `pipeline/` directory. |
+| `seqharvest` (or `universal-wgs`) command is not found | Activate the virtual environment where the project was installed, or run `python pipeline.py --help` from the `pipeline/` directory. |
 | Africa profile file is not found | Run from the `pipeline/` directory and pass `--config profiles/acinetobacter-africa.yaml`; after a virtual-environment install, pass `--config "$VIRTUAL_ENV/share/universal-pathogen-wgs/profiles/acinetobacter-africa.yaml"`. |
 | Africa profile returns fewer records than requested | The cap is an upper bound on unique matching runs. Geographic filtering requires structured collection-country metadata; unknown locations are retained as unknown and are not assumed to be African. |
 

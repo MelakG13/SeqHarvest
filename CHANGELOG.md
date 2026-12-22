@@ -6,6 +6,8 @@
 - **Expanded discovery uses NCBI Taxonomy**: a descendant of the queried taxon is no longer a conflict. New `match_status` values `taxonomy_relationship_unverified` (hierarchy unavailable) and `unconfirmed_broader_taxon`; `conflicting_metadata` for organism only when both lineages are known and unrelated. The name-prefix heuristic was removed. New `modules/adapters/taxonomy.py`; `taxonomy.enabled`.
 - **Caps are transparent**: per project/sample reported total, retrieved, retained, excluded by cap, pagination complete, and the responsible accession; `exhaustive: false` and `NOT EXHAUSTIVE` whenever a cap, failure or error occurred (also in `completeness`).
 - **Reconciliation is cached and resumable**: answers kept across runs (`found` always, `not_found` for `reconciliation.cache_days`, `could_not_check` never), chunked and saved per chunk (`chunk_size`), `max_failed_chunks`, `RECONCILIATION INCOMPLETE` in the report. The `reconciliation` table gained `current`; `reconciliation.tsv` lists the current run's answers.
+### Renamed (2026-12-22)
+- Project name **SeqHarvest** (package `seqharvest`, command `seqharvest`; `universal-wgs` kept as an alias), repository `MelakG13/SeqHarvest`, `CITATION.cff` author and URL, copyright holder.
 ### Release preparation (2026-12-20)
 - `scripts/release_check.py` (read-only pre-commit audit), `scripts/prepare_release.sh` (dry-run plan), `docs/RELEASE.md`.
 - ENA 403 on bounded continent searches investigated: proxy limit on URL length, not a software defect (docs/VALIDATION.md 5e).

@@ -1,7 +1,7 @@
 # User Guide
 
 Run commands from the `pipeline/` directory. After installation, use
-`universal-wgs`, `python -m pipeline`, or `python pipeline.py`. Searches export a preview and
+`seqharvest` (alias `universal-wgs`), `python -m pipeline`, or `python pipeline.py`. Searches export a preview and
 metadata but do not download files unless `--download` is given.
 
 ## Africa / Acinetobacter profile

@@ -19,7 +19,7 @@ RETRYABLE = {408, 425, 429, 500, 502, 503, 504}
 class HttpClient:
     def __init__(self, retries: int = 5, backoff_initial: float = 1.0, backoff_max: float = 60.0,
                  connect_timeout: float = 30, read_timeout: float = 600, min_interval: float = 0.0,
-                 user_agent: str = "universal-pathogen-retrieval/0.2", sleep=time.sleep):
+                 user_agent: str = "SeqHarvest/0.2", sleep=time.sleep):
         self.retries, self.backoff_initial, self.backoff_max = retries, backoff_initial, backoff_max
         self.timeout = (connect_timeout, read_timeout)
         self.min_interval = min_interval

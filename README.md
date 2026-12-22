@@ -1,7 +1,7 @@
-# Universal Pathogen Data Retrieval Pipeline
+# SeqHarvest
 
-Retrieve **genomes, assemblies and raw sequencing reads** (plus standardized metadata) for **any pathogen**
-from public repositories, filtered by taxonomy, geography (global, continent, UN region or country),
+SeqHarvest retrieves **genomes, assemblies and raw sequencing reads** (plus standardized metadata) for **any organism**
+(bacteria, viruses, fungi, parasites, other taxa) from public repositories, filtered by taxonomy, geography (global, continent, UN region or country),
 collection / submission / update dates, platform, library strategy and more. The same configuration,
 metadata schema and filtering rules apply to genomes and raw reads.
 

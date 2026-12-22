@@ -5,7 +5,7 @@ Requirements: Python ≥ 3.10 (tested: 3.11 and 3.13, clean virtual environment,
 ```bash
 git clone <repo-url> && cd <repo>
 python -m venv .venv && source .venv/bin/activate
-pip install .                 # installs the `universal-wgs` command; or: pip install -r requirements.txt
+pip install .                 # installs the `seqharvest` command (alias: `universal-wgs`); or: pip install -r requirements.txt
 python -m pytest -q           # offline test-suite
 ```
 

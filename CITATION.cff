@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "Universal Pathogen Data Retrieval Pipeline"
+title: "SeqHarvest: organism-independent genome and raw-read retrieval"
 version: 0.2.0
 date-released: 2026-12-18
 type: software
@@ -9,7 +9,7 @@ authors:
   - family-names: "Getu"
     given-names: "Melak"
     alias: "MelakG13"
-# repository-code: "TODO: add the GitHub URL once the repository is published"
+repository-code: "https://github.com/MelakG13/SeqHarvest"
 abstract: >-
   Pathogen-independent retrieval of genomes, assemblies, raw sequencing reads and standardized metadata from
   NCBI, ENA, DDBJ, Pathoplexus and BV-BRC with global/continental/country filters, date intervals, cross-repository

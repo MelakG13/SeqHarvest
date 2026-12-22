@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "universal-pathogen-wgs-pipeline"
+name = "seqharvest"
 version = "0.2.0"
-description = "Universal pathogen genome, assembly and raw-read retrieval from public repositories"
+description = "SeqHarvest: organism-independent genome, assembly and raw-read retrieval from public repositories"
 requires-python = ">=3.10"
 dependencies = [
   "pandas>=2.0",
@@ -21,7 +21,8 @@ dependencies = [
 test = ["pytest>=7.4"]
 
 [project.scripts]
-universal-wgs = "pipeline:main"
+seqharvest = "pipeline:main"
+universal-wgs = "pipeline:main"   # previous command name, kept as an alias
 
 [tool.setuptools]
 py-modules = ["pipeline", "download_illumina_paired_end"]
@@ -36,8 +37,8 @@ include = ["modules*"]
 exclude = ["tests*", "benchmarks*", "short_reads*"]
 
 [tool.setuptools.data-files]
-"share/universal-pathogen-wgs" = ["config.yaml"]
-"share/universal-pathogen-wgs/profiles" = ["profiles/acinetobacter-africa.yaml", "profiles/pathogen-panel.yaml"]
+"share/seqharvest" = ["config.yaml"]
+"share/seqharvest/profiles" = ["profiles/acinetobacter-africa.yaml", "profiles/pathogen-panel.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
