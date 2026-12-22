@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - 2026-12-22 (DDBJ search fixed against the live API)
+### Fixed
+- **DDBJ search returned HTTP 422** (`taxonomyId` is not a parameter of `/entries/sra-run/`). Live probes on the workstation showed the run endpoint cannot be searched by taxon at all (`organism`, `geoLocName`, `libraryStrategy` return 0 for every value, e.g. human and *E. coli* too) and that run entries carry no organism, platform, country or date. DDBJ discovery now goes **BioSample** (numeric `organism` taxid, optional `geoLocName` per country, `cursor` paging) -> linked **sra-experiment** (library strategy/source/selection/layout, platform, instrument) -> runs. A bare organism *name* is refused (DdbjError) instead of falling back to a text search that misses runs.
+- **DDBJ records found by reconciliation had blank organism/country/date/platform/strategy**: lookups now read organism, geography, date, host and strain from the linked BioSample (top-level fields and `properties.BioSample.Attributes`) and library/platform from the linked experiment.
+- Incomplete DDBJ results are flagged (BioSample cap, truncated cross-reference lists, experiments that could not be fetched); failures still raise and are reported `failed`.
+### Tests
+- Fixtures from real DDBJ responses in `tests/fixtures/ddbj/`; 402 tests. Live check on the workstation: Egypt/WGS, 10 DDBJ records, complete metadata, all cross-located in ENA and NCBI_SRA.
+
 ## Unreleased - 2026-12-19 (second review: taxonomy, caps, reconciliation efficiency, checksum default)
 ### Changed
 - **`download.verify_on_resume` now defaults to `checksum`** (was `size`); `--verify-on-resume none|exists|size|checksum` per run. `size`, `exists` and `none` are reported as not verifying contents; files without a recorded md5 are `content_not_verifiable`, never "verified". The summary has `resume_verification`.

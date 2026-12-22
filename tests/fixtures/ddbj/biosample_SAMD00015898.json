@@ -1,0 +1,66 @@
+{
+ "identifier": "SAMD00015898",
+ "type": "biosample",
+ "title": "Acinetobacter baumannii LUH3714",
+ "description": null,
+ "organism": {
+  "identifier": "470",
+  "name": "Acinetobacter baumannii"
+ },
+ "status": "public",
+ "datePublished": "2014-06-02T15:00:00Z",
+ "dateModified": "2014-11-12T08:28:28Z",
+ "dbXrefs": [
+  {
+   "identifier": "PRJDB2766",
+   "type": "bioproject"
+  },
+  {
+   "identifier": "DRX005512",
+   "type": "sra-experiment"
+  },
+  {
+   "identifier": "DRR006288",
+   "type": "sra-run"
+  },
+  {
+   "identifier": "DRS005651",
+   "type": "sra-sample"
+  }
+ ],
+ "dbXrefsCount": {
+  "bioproject": 1,
+  "sra-experiment": 1,
+  "sra-run": 1,
+  "sra-sample": 1
+ },
+ "properties": {
+  "BioSample": {
+   "Description": {
+    "SampleName": "DRS005651",
+    "Organism": {
+     "taxonomy_id": "470",
+     "OrganismName": "Acinetobacter baumannii"
+    }
+   },
+   "Attributes": {
+    "Attribute": [
+     {
+      "attribute_name": "sample_name",
+      "content": "DRS005651"
+     },
+     {
+      "attribute_name": "sample comment",
+      "content": "An Acinetobacter baumannii strain named LUH3714"
+     }
+    ]
+   }
+  }
+ },
+ "name": "DRS005651",
+ "geoLocName": null,
+ "collectionDate": null,
+ "host": null,
+ "strain": null,
+ "isolate": null
+}

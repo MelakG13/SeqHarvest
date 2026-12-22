@@ -11,7 +11,7 @@ from modules.adapters.dedup import group_duplicates
 from modules.adapters.reads import DdbjReadsAdapter, EnaReadsAdapter, NcbiSraReadsAdapter, ReadsAdapter
 from modules.adapters.schema import StandardRecord
 from modules.adapters.store import RecordStore
-from modules.ddbj_client import DdbjClient, DdbjError, MAX_HITS, biosample_attributes, normalize_run
+from modules.ddbj_client import DdbjClient, DdbjError, MAX_HITS, biosample_attributes, experiment_fields, normalize_run
 
 READ_ADAPTERS = ["ddbj", "ena", "ncbi_sra"]
 
@@ -137,29 +137,136 @@ class _Http:
         return self.pages[min(params["page"] - 1, len(self.pages) - 1)] if self.pages else {}
 
 
-def _entry(i):
-    return dict(RUN_ENTRY, identifier=f"DRR{i:06d}")
+FIX = Path(__file__).parent / "fixtures" / "ddbj"
 
 
-def test_ddbj_client_pages_until_exhausted_and_is_complete_when_total_matches():
-    http = _Http([{"total": 5, "items": [_entry(i) for i in range(3)]}, {"total": 5, "items": [_entry(i) for i in range(3, 5)]}])
-    c = DdbjClient({"page_size": 3}, http=http)
-    runs = list(c.search_runs(taxid=470))
-    assert len(runs) == 5 and not c.incomplete_reason and http.calls[0][1]["taxonomyId"] == 470
+def _fx(name):
+    return json.loads((FIX / name).read_text())
 
 
-def test_ddbj_client_flags_the_ten_thousand_record_cap_as_incomplete():
-    page = {"total": 25000, "items": [_entry(i) for i in range(100)]}
-    c = DdbjClient({"page_size": 100}, http=_Http([page]))
-    assert len(list(c.search_runs(taxid=470))) == MAX_HITS
+def _bs_item(i, country="Egypt", exp=None, runs=None):
+    """BioSample search item shaped like the live one (fields: SAMEA112187628 printed on 2026-12-22; ids varied per test)."""
+    return {"identifier": f"SAMEA{i}", "type": "biosample", "organism": {"identifier": "470", "name": "Acinetobacter baumannii"},
+            "geoLocName": country, "collectionDate": "2015", "host": "Homo sapiens", "strain": f"S{i}",
+            "dbXrefs": [{"identifier": e, "type": "sra-experiment"} for e in (exp if exp is not None else [f"ERX{i}"])],
+            "dbXrefsCount": {"sra-experiment": len(exp if exp is not None else [1])}}
+
+
+def _exp_for(acc, runs):
+    e = _fx("experiment_DRX005512.json")
+    e["identifier"] = acc
+    e["dbXrefs"] = [x for x in e["dbXrefs"] if x["type"] != "sra-run"] + [{"identifier": r, "type": "sra-run"} for r in runs]
+    e["dbXrefsCount"]["sra-run"] = len(runs)
+    return e
+
+
+class _Http2:
+    """Routes by URL like the live API: BioSample search (cursor paging), then experiment-by-accession."""
+    def __init__(self, pages, experiments, error=None):
+        self.pages, self.experiments, self.error, self.calls = pages, experiments, error, []
+
+    def get_json(self, url, params=None):
+        self.calls.append((url, dict(params or {})))
+        if self.error:
+            raise self.error
+        if "/entries/sra-experiment/" in url:
+            acc = url.rsplit("/", 1)[1]
+            if acc not in self.experiments:
+                raise ConnectionError(f"no {acc}")
+            return self.experiments[acc]
+        cur = (params or {}).get("cursor")
+        idx = int(cur.split("-")[1]) if cur else 0
+        return self.pages[idx]
+
+
+def _page(items, idx, last, total):
+    return {"pagination": {"total": total, "hasNext": not last, "nextCursor": None if last else f"c-{idx + 1}"}, "items": items}
+
+
+def test_real_ddbj_shapes_are_parsed_from_live_fixtures():
+    run = normalize_run(_fx("run_SRR31940119.json"))
+    assert run["run_accession"] == "SRR31940119" and run["experiment_accession"] == "SRX27297153"
+    assert run["biosample_accession"] == "SAMN46178940" and run["organism"] == ""         # the live run entry really has no organism
+    bio = biosample_attributes(_fx("biosample_SAMD00015898.json"))
+    assert bio["organism"] == "Acinetobacter baumannii" and bio["taxid"] == "470" and bio["geo_loc_name"] == ""
+    exp = experiment_fields(_fx("experiment_DRX005512.json"))
+    assert (exp["library_strategy"], exp["instrument_platform"], exp["library_layout"]) == ("WGS", "ILLUMINA", "PAIRED")
+    assert exp["instrument_model"] == "Illumina Genome Analyzer IIx"
+
+
+def test_biosample_top_level_geography_is_read():
+    got = biosample_attributes(_bs_item(1))
+    assert got["country"] == "Egypt" and got["collection_date"] == "2015" and got["host"] == "Homo sapiens" and got["strain"] == "S1"
+
+
+def test_ddbj_search_goes_through_biosample_with_numeric_taxid_country_and_cursor():
+    pages = [_page([_bs_item(1, exp=["ERX1"]), _bs_item(2, exp=[])], 0, False, 3), _page([_bs_item(3, exp=["ERX3"])], 1, True, 3)]
+    http = _Http2(pages, {"ERX1": _exp_for("ERX1", ["ERR1"]), "ERX3": _exp_for("ERX3", ["ERR3a", "ERR3b"])})
+    c = DdbjClient({"page_size": 2}, http=http)
+    rows = list(c.search_runs(taxid=470, countries=["Egypt"]))
+    first = http.calls[0]
+    assert first[0].endswith("/entries/biosample/") and first[1] == {"organism": 470, "perPage": 2, "geoLocName": "Egypt"}
+    searches = [c for c in http.calls if c[0].endswith("/entries/biosample/")]
+    assert searches[1][1] == {"cursor": "c-1", "perPage": 2}                         # cursor-only follow-up, as verified live
+    assert [r["run_accession"] for r in rows] == ["ERR1", "ERR3a", "ERR3b"] and not c.incomplete_reason
+    r = rows[0]
+    assert (r["organism"], r["taxid"], r["country"], r["collection_date"], r["library_strategy"], r["instrument_platform"]) == \
+        ("Acinetobacter baumannii", "470", "Egypt", "2015", "WGS", "ILLUMINA")
+    assert any("without a geographic location" in n for n in c.notes) and any("no linked sequencing run" in n for n in c.notes)
+
+
+def test_ddbj_search_needs_a_taxid_and_never_falls_back_to_text():
+    with pytest.raises(DdbjError, match="numeric NCBI taxid"):
+        list(DdbjClient(http=_Http2([], {})).search_runs(name="Acinetobacter baumannii"))
+
+
+def test_ddbj_unfetchable_experiment_marks_the_result_incomplete_not_complete():
+    http = _Http2([_page([_bs_item(1, exp=["ERX1"]), _bs_item(2, exp=["ERX2"])], 0, True, 2)], {"ERX1": _exp_for("ERX1", ["ERR1"])})
+    c = DdbjClient(http=http)
+    assert [r["run_accession"] for r in c.search_runs(taxid=470)] == ["ERR1"]
+    assert "could not be fetched" in c.incomplete_reason and "ERX2" in c.incomplete_reason
+
+
+def test_ddbj_truncated_cross_references_are_flagged():
+    item = _bs_item(1, exp=["ERX1"])
+    item["dbXrefsCount"]["sra-experiment"] = 5
+    c = DdbjClient(http=_Http2([_page([item], 0, True, 1)], {"ERX1": _exp_for("ERX1", ["ERR1"])}))
+    list(c.search_runs(taxid=470))
+    assert "more experiment/run cross-references" in c.incomplete_reason
+
+
+def test_ddbj_client_flags_the_ten_thousand_biosample_cap_as_incomplete():
+    pages = [_page([_bs_item(i, exp=[]) for i in range(100)], k, False, 25000) for k in range(120)]
+    c = DdbjClient({"page_size": 100}, http=_Http2(pages, {}))
+    assert list(c.search_runs(taxid=470)) == []
     assert "10000" in c.incomplete_reason and "25000" in c.incomplete_reason
 
 
 def test_ddbj_client_fails_loudly_on_errors_and_unknown_shapes():
     with pytest.raises(DdbjError, match="ConnectionError"):
-        list(DdbjClient(http=_Http(error=ConnectionError("blocked"))).search_runs(taxid=470))
+        list(DdbjClient(http=_Http2([], {}, error=ConnectionError("blocked"))).search_runs(taxid=470))
     with pytest.raises(DdbjError, match="unrecognised DDBJ response shape"):
-        list(DdbjClient(http=_Http([{"surprise": []}])).search_runs(taxid=470))
+        list(DdbjClient(http=_Http2([{"surprise": []}], {})).search_runs(taxid=470))
+
+
+def test_ddbj_lookup_rows_get_organism_and_library_fields_from_biosample_and_experiment():
+    class Http:
+        def get_json(self, url, params=None):
+            if "/sra-run/" in url:
+                e = _fx("run_SRR31940119.json")
+                e["dbXrefs"] = [{"identifier": "SAMD00015898", "type": "biosample"}, {"identifier": "DRX005512", "type": "sra-experiment"}]
+                return e
+            if "/biosample/" in url:
+                return _fx("biosample_SAMD00015898.json")
+            return _fx("experiment_DRX005512.json")
+    c = DdbjClient(http=Http())
+    row = c.run("SRR31940119")
+    assert row["library_strategy"] == "" and row["organism"] == ""
+    ad = DdbjReadsAdapter(ddbj_client=c)
+    ad.configure({}, Path("/tmp/_ddbj"))
+    rows, failed = ad._lookup_rows(["SRR31940119"])
+    assert not failed and rows[0]["library_strategy"] == "WGS" and rows[0]["organism"] == "Acinetobacter baumannii"
+    assert rows[0]["instrument_platform"] == "ILLUMINA"
 
 
 class _FakeDdbj:
@@ -167,7 +274,7 @@ class _FakeDdbj:
         self.rows, self.bio, self.incomplete_reason, self.fail = rows, bio, incomplete, fail
         self.biosample_calls = []
 
-    def search_runs(self, taxid=None, name="", max_results=None):
+    def search_runs(self, taxid=None, name="", max_results=None, countries=None):
         if self.fail:
             raise DdbjError(self.fail)
         yield from [dict(r) for r in self.rows]

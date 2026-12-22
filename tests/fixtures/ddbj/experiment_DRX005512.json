@@ -1,0 +1,85 @@
+{
+ "identifier": "DRX005512",
+ "type": "sra-experiment",
+ "title": "Resequencing of Acinetobacter baumannii LUH3714 genome",
+ "properties": {
+  "EXPERIMENT_SET": {
+   "EXPERIMENT": {
+    "accession": "DRX005512",
+    "DESIGN": {
+     "SAMPLE_DESCRIPTOR": {
+      "accession": "DRS005651"
+     },
+     "LIBRARY_DESCRIPTOR": {
+      "LIBRARY_NAME": "LUH3714",
+      "LIBRARY_STRATEGY": "WGS",
+      "LIBRARY_SOURCE": "GENOMIC",
+      "LIBRARY_SELECTION": "RANDOM",
+      "LIBRARY_LAYOUT": {
+       "PAIRED": null
+      }
+     }
+    },
+    "PLATFORM": {
+     "ILLUMINA": {
+      "INSTRUMENT_MODEL": "Illumina Genome Analyzer IIx"
+     }
+    }
+   }
+  }
+ },
+ "organism": null,
+ "libraryStrategy": [
+  "WGS"
+ ],
+ "librarySource": [
+  "GENOMIC"
+ ],
+ "librarySelection": [
+  "RANDOM"
+ ],
+ "libraryLayout": "PAIRED",
+ "platform": "ILLUMINA",
+ "instrumentModel": [
+  "Illumina Genome Analyzer IIx"
+ ],
+ "libraryName": "LUH3714",
+ "collectionDate": null,
+ "geoLocName": null,
+ "datePublished": "2014-06-02T00:00:00Z",
+ "dateModified": "2016-07-13T10:03:14Z",
+ "dbXrefs": [
+  {
+   "identifier": "PRJDB2766",
+   "type": "bioproject"
+  },
+  {
+   "identifier": "SAMD00015898",
+   "type": "biosample"
+  },
+  {
+   "identifier": "DRR006288",
+   "type": "sra-run"
+  },
+  {
+   "identifier": "DRS005651",
+   "type": "sra-sample"
+  },
+  {
+   "identifier": "DRP000981",
+   "type": "sra-study"
+  },
+  {
+   "identifier": "DRA000944",
+   "type": "sra-submission"
+  }
+ ],
+ "dbXrefsCount": {
+  "bioproject": 1,
+  "biosample": 1,
+  "sra-run": 1,
+  "sra-sample": 1,
+  "sra-study": 1,
+  "sra-submission": 1
+ }
+}

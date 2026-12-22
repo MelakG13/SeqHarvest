@@ -141,6 +141,14 @@ Question: is the 403 seen for `--continent Africa --max-results 10` a software d
 
 The 403 body is the sandbox egress proxy's own policy text (no ENA headers or error), and the threshold is a URL length. Single-country (200), grouped-country (`--ena-country-prefilter true`: 10 groups of up to 6 countries, 882 unique runs, no errors) and continent-wide unbounded searches all work; only the bounded form puts every country in one request. Conclusion: **an environment limit, not a confirmed software defect**, so no code was changed. Not established: whether the real ENA service accepts a ~3.8 KB URL from a workstation (likely, unverified). Reporting was checked: the failed search is recorded as `repository_status.ena.status = failed` with the error text and the run exits 1; it is not shown as an empty success. If a workstation run shows the same refusal, the fix would be to send bounded multi-country queries in country groups (or by POST); that is a proposal, not implemented.
 
+## 5f. DDBJ search against the live API (2026-12-22, workstation)
+Real, by hand from the workstation (not the sandbox, which cannot reach DDBJ): the pipeline's first DDBJ search failed with HTTP 422 (`taxonomyId` unknown). Probes showed: run endpoint filters (`organism`, `geoLocName`, `libraryStrategy`) return 0 for every value (human 9606 and *E. coli* 562 included); a run entry has null organism/platform/country/date; BioSample search by numeric `organism=470` gives 85,837 hits (460 with `geoLocName=Egypt`) and lists linked experiments and runs; an experiment entry holds library strategy and platform; `cursor` paging works. The client was rebuilt accordingly (CHANGELOG 2026-12-22) with real responses as fixtures (`tests/fixtures/ddbj/`).
+| Item | Status |
+|---|---|
+| DDBJ accession lookups (reconciliation) | **REAL**: Egypt test run, 4/4 found; their metadata was blank before this fix |
+| DDBJ search with the rebuilt BioSample -> experiment -> run client | **REAL (small)**: workstation, 2026-12-22, `--repository ddbj --country Egypt --library-strategy WGS --max-results 10 --metadata-only`: 10 records, 10 unique runs, 0 dropped, 0 missing country/date/platform/strategy/BioSample/BioProject; all 10 were located in ENA and in NCBI_SRA by accession (reconciliation complete, 0 could-not-check). 194 of the BioSamples inspected had no linked run (assembly-only), stated in the notes. **Not validated:** a full unbounded country/continent search, cursor paging past the first page in practice, the 10,000 cap |
+| DDBJ FASTQ download | **NOT validated** |
+
 ## 6. Nextflow and containers: UNTESTED
 See [NEXTFLOW.md](NEXTFLOW.md). Not executed: `main.nf`, `nextflow.config` (standard profile, resources, process execution, input validation, `-resume`, output publication),
 Docker image, Apptainer image. Tested only: `merge_dedup.py` and the CLI commands the processes call.

@@ -1,0 +1,74 @@
+{
+ "identifier": "SRR31940119",
+ "type": "sra-run",
+ "url": "https://ddbj.nig.ac.jp/search/entry/sra-run/SRR31940119",
+ "title": null,
+ "description": null,
+ "organism": null,
+ "status": "public",
+ "accessibility": "public-access",
+ "datePublished": "2025-01-10T00:24:44Z",
+ "dateModified": "2025-02-13T16:10:28Z",
+ "dateCreated": "2025-01-10T00:13:30Z",
+ "dbXrefs": [
+  {
+   "identifier": "PRJNA1208427",
+   "type": "bioproject"
+  },
+  {
+   "identifier": "SAMN46178940",
+   "type": "biosample"
+  },
+  {
+   "identifier": "SRX27297153",
+   "type": "sra-experiment"
+  },
+  {
+   "identifier": "SRS23738985",
+   "type": "sra-sample"
+  },
+  {
+   "identifier": "SRP556239",
+   "type": "sra-study"
+  },
+  {
+   "identifier": "SRA2047800",
+   "type": "sra-submission"
+  }
+ ],
+ "dbXrefsCount": {
+  "bioproject": 1,
+  "biosample": 1,
+  "sra-experiment": 1,
+  "sra-sample": 1,
+  "sra-study": 1,
+  "sra-submission": 1
+ },
+ "properties": {
+  "RUN_SET": {
+   "RUN": {
+    "accession": "SRR31940119",
+    "alias": "Acinetobacter baumannii TDU5_Forward.fastq.gz",
+    "EXPERIMENT_REF": {
+     "accession": "SRX27297153"
+    }
+   }
+  }
+ },
+ "isPartOf": "sra",
+ "name": "Acinetobacter baumannii TDU5_Forward.fastq.gz",
+ "organization": [],
+ "publication": [],
+ "libraryStrategy": [],
+ "librarySource": [],
+ "librarySelection": [],
+ "libraryLayout": null,
+ "platform": null,
+ "instrumentModel": [],
+ "libraryName": null,
+ "analysisType": null,
+ "collectionDate": null,
+ "geoLocName": null,
+ "derivedFrom": [],
+ "sameAs": []
+}

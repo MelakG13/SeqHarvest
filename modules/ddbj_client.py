@@ -1,15 +1,19 @@
 """DDBJ Search client for DRA/SRA run metadata.
 
-STATUS: UNVERIFIED AGAINST THE LIVE SERVICE. The development sandbox cannot reach ddbj.nig.ac.jp, so the endpoint
-layout below (base URL, path, parameter names, JSON shapes) follows DDBJ's public documentation only. Everything that
-can differ is configurable (``adapters.ddbj`` options) and the parser is tolerant about field names, but it fails
-explicitly (``DdbjError``) on a response shape it does not recognise instead of returning an empty, plausible-looking
-result. Use ``validation/compare_repositories.py --probe-ddbj`` on a machine with access to confirm it.
+STATUS: partly verified against the live service from a workstation (2026-12-22); see docs/DDBJ_VALIDATION.md.
+Live findings this client is built on:
 
-Known service limits taken into account: a query can return at most 10,000 records (``MAX_HITS``); when the reported total
-reaches that cap the result is flagged *incomplete*, never presented as exhaustive. DDBJ mirrors INSDC (NCBI/ENA) records,
-so most of what it returns is expected to overlap the other two repositories; its value is an independently operated index
-and download route.
+* ``/entries/sra-run/`` entries carry almost no metadata (organism, platform, country, date are null/empty) and the
+  run endpoint's ``organism``/``geoLocName``/``libraryStrategy`` filters return 0 for every value. It cannot be searched by taxon.
+* ``/entries/biosample/`` is searchable: ``organism=<numeric taxid>`` (names are rejected with HTTP 422) and ``geoLocName=<country>``.
+  A BioSample lists its linked experiments/runs in ``dbXrefs``.
+* ``/entries/sra-experiment/<accession>`` holds library strategy/source/selection/layout, platform and instrument; it is not searchable
+  by organism, so it is fetched per linked experiment.
+* ``page * perPage`` is capped by the service; deeper results need the ``cursor`` token.
+
+So discovery goes BioSample (taxon, country) -> experiment (library, platform) -> runs. A query that reaches ``MAX_HITS`` BioSamples, a
+BioSample whose cross-reference list is truncated, or an experiment that cannot be fetched is reported as *incomplete*; a failure raises
+``DdbjError`` and is never turned into an empty result.
 """
 
 from __future__ import annotations
@@ -26,9 +30,11 @@ DEFAULTS = {
     "base_url": "https://ddbj.nig.ac.jp/search/api",
     "run_path": "/entries/sra-run/",
     "biosample_path": "/entries/biosample/{accession}",
-    "organism_param": "organism",
-    "text_param": "keywords",
-    "taxid_param": "taxonomyId",
+    "search_path": "/entries/biosample/",
+    "experiment_path": "/entries/sra-experiment/",
+    "organism_param": "organism",              # numeric NCBI taxid only (live: names give HTTP 422)
+    "country_param": "geoLocName",
+    "cursor_param": "cursor",
     "page_param": "page",
     "page_size_param": "perPage",
     "page_size": 100,
@@ -113,24 +119,70 @@ def normalize_run(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 def biosample_attributes(entry: dict[str, Any]) -> dict[str, str]:
-    """Geography/date/host/source attributes out of a DDBJ BioSample entry (list or dict form)."""
-    attrs: dict[str, str] = {}
-    raw = entry.get("attributes") or entry.get("properties", {}).get("attributes") or entry.get("Attributes") or []
+    """Organism/geography/date/host/source fields of a DDBJ BioSample entry.
+
+    Live shape: top-level ``organism{identifier,name}``, ``geoLocName``, ``collectionDate``, ``host``, ``strain``, ``isolate`` (null when
+    the submitter gave none) plus ``properties.BioSample.Attributes.Attribute`` (list of {attribute_name, content}). Both are read; the
+    top-level value wins, the free attributes fill gaps. Older flat ``attributes`` lists are still understood."""
+    prop = entry.get("properties") if isinstance(entry.get("properties"), dict) else {}
+    bs = prop.get("BioSample") if isinstance(prop.get("BioSample"), dict) else {}
+    raw = (entry.get("attributes") or prop.get("attributes") or entry.get("Attributes")
+           or (bs.get("Attributes") or {}).get("Attribute") or [])
     if isinstance(raw, dict):
-        raw = [{"attribute_name": k, "content": v} for k, v in raw.items()]
+        raw = raw.get("Attribute", raw)
+        raw = [raw] if "attribute_name" in raw else [{"attribute_name": k, "content": v} for k, v in raw.items()]
+    attrs: dict[str, str] = {}
     for a in raw if isinstance(raw, list) else []:
         if isinstance(a, dict):
             key = str(_first(a, "attribute_name", "harmonized_name", "name", "attributeName")).lower()
             attrs.setdefault(key, _text(_first(a, "content", "value", "text")))
     out: dict[str, str] = {}
-    geo = next((attrs[k] for k in ("geo_loc_name", "country", "geographic location (country and/or sea)") if attrs.get(k)), "")
+    geo = _text(entry.get("geoLocName")) or next(
+        (attrs[k] for k in ("geo_loc_name", "country", "geographic location (country and/or sea)") if attrs.get(k)), "")
     out["geo_loc_name"] = geo               # the field the shared geography resolver reads (as ENA's `country`)
     out["country"] = geo
-    out["collection_date"] = next((attrs[k] for k in ("collection_date", "collection date") if attrs.get(k)), "")
-    out["host"] = attrs.get("host", "")
+    out["collection_date"] = _text(entry.get("collectionDate")) or next(
+        (attrs[k] for k in ("collection_date", "collection date") if attrs.get(k)), "")
+    out["host"] = _text(entry.get("host")) or attrs.get("host", "")
     out["isolation_source"] = attrs.get("isolation_source", attrs.get("isolation source", ""))
-    out["strain"] = attrs.get("strain", "")
+    out["strain"] = _text(entry.get("strain")) or attrs.get("strain", "")
+    org = entry.get("organism")
+    if isinstance(org, dict) and org.get("name"):
+        out["organism"] = out["scientific_name"] = str(org["name"])
+        out["taxid"] = str(org.get("identifier", ""))
     return out
+
+
+def _xrefs(entry: dict[str, Any], kind: str) -> list[str]:
+    return [str(x["identifier"]) for x in entry.get("dbXrefs", []) or []
+            if isinstance(x, dict) and x.get("type") == kind and x.get("identifier")]
+
+
+def _xref_truncated(entry: dict[str, Any], kind: str) -> bool:
+    """True when DDBJ says there are more cross-references of this type than were returned."""
+    counts = entry.get("dbXrefsCount")
+    return isinstance(counts, dict) and int(counts.get(kind, 0) or 0) > len(_xrefs(entry, kind))
+
+
+def experiment_fields(entry: dict[str, Any]) -> dict[str, str]:
+    """Library and platform fields of a DDBJ sra-experiment entry (top-level, with the EXPERIMENT_SET XML-as-JSON as fallback)."""
+    exp = ((entry.get("properties") or {}).get("EXPERIMENT_SET") or {}).get("EXPERIMENT") or {}
+    desc = (exp.get("DESIGN") or {}).get("LIBRARY_DESCRIPTOR") or {}
+    plat = exp.get("PLATFORM") or {}
+    platform = next(iter(plat), "") if isinstance(plat, dict) else ""
+    model = (plat.get(platform) or {}).get("INSTRUMENT_MODEL", "") if platform else ""
+    layout = desc.get("LIBRARY_LAYOUT")
+    layout = next(iter(layout), "") if isinstance(layout, dict) else _text(layout)
+    f = {
+        "library_strategy": _text(entry.get("libraryStrategy")) or _text(desc.get("LIBRARY_STRATEGY")),
+        "library_source": _text(entry.get("librarySource")) or _text(desc.get("LIBRARY_SOURCE")),
+        "library_selection": _text(entry.get("librarySelection")) or _text(desc.get("LIBRARY_SELECTION")),
+        "library_layout": _text(entry.get("libraryLayout")) or layout,
+        "instrument_platform": _text(entry.get("platform")) or platform,
+        "instrument_model": _text(entry.get("instrumentModel")) or _text(model),
+    }
+    f["sequencing_platform"] = f["instrument_platform"]
+    return f
 
 
 class DdbjClient:
@@ -140,6 +192,7 @@ class DdbjClient:
                                        read_timeout=float(self.opt.get("read_timeout", 120)))
         self.total_reported: int | None = None
         self.incomplete_reason: str = ""
+        self.notes: list[str] = []
 
     def _url(self, path: str) -> str:
         return self.opt["base_url"].rstrip("/") + "/" + path.lstrip("/")
@@ -159,39 +212,103 @@ class DdbjClient:
         raise DdbjError(f"unrecognised DDBJ response shape (keys: {sorted(payload)[:10]}); "
                         "adapt adapters.ddbj options or modules/ddbj_client.py")
 
-    def search_runs(self, taxid: int | None = None, name: str = "", max_results: int | None = None) -> Iterator[dict[str, Any]]:
-        """Yield normalised run rows for one organism (taxid or name). Pages until exhausted or MAX_HITS is reached."""
+    def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        try:
+            return self.http.get_json(self._url(path), params=params)
+        except Exception as exc:  # noqa: BLE001 - reported as a failed repository, never an empty success
+            raise DdbjError(f"{type(exc).__name__}: {exc}") from exc
+
+    def _search_biosamples(self, taxid: int, country: str, limit: int | None) -> Iterator[dict[str, Any]]:
         o = self.opt
-        params: dict[str, Any] = {}
-        if taxid is not None:
-            params[o["taxid_param"]] = taxid
-        elif name:
-            params[o["organism_param"]] = name
-        else:
-            raise DdbjError("DDBJ search needs an organism name or taxid")
-        size, page, seen = int(o["page_size"]), int(o["first_page"]), 0
+        size = int(o["page_size"])
+        params: dict[str, Any] = {o["organism_param"]: taxid, o["page_size_param"]: size}
+        if country:
+            params[o["country_param"]] = country
+        seen = 0
         while True:
-            params.update({o["page_param"]: page, o["page_size_param"]: size})
-            try:
-                payload = self.http.get_json(self._url(o["run_path"]), params=params)
-            except Exception as exc:  # noqa: BLE001 - reported as a failed repository, never an empty success
-                raise DdbjError(f"{type(exc).__name__}: {exc}") from exc
+            payload = self._get(o["search_path"], params)
             entries, total = self._entries(payload)
-            if total is not None:
-                self.total_reported = total
+            if total is not None and o["cursor_param"] not in params:      # first page of this query only
+                self.total_reported = (self.total_reported or 0) + total
             for e in entries:
-                yield normalize_run(e)
+                yield e
                 seen += 1
-                if max_results and seen >= max_results:
+                if limit and seen >= limit:
                     return
-            if not entries or len(entries) < size:
+            pag = payload.get("pagination") if isinstance(payload, dict) else None
+            cursor = pag.get("nextCursor") if isinstance(pag, dict) and pag.get("hasNext") else None
+            if not entries or not cursor:
                 break
-            page += 1
             if seen >= MAX_HITS:
+                self.incomplete_reason = self.incomplete_reason or (
+                    f"DDBJ BioSample search for taxid {taxid}{' / ' + country if country else ''} stopped at {seen} of "
+                    f"{total if total is not None else 'an unknown number of'} BioSamples (limit {MAX_HITS} per query); narrow by country")
                 break
-        if seen >= MAX_HITS or (self.total_reported is not None and self.total_reported > seen):
-            self.incomplete_reason = (f"DDBJ Search returned {seen} of {self.total_reported if self.total_reported is not None else 'an unknown number of'} "
-                                      f"matching runs (service limit {MAX_HITS} per query); narrow the query or rely on ENA/NCBI_SRA for the rest")
+            params = {o["cursor_param"]: cursor, o["page_size_param"]: size}     # cursor-only request, as verified live
+
+    def search_runs(self, taxid: int | None = None, name: str = "", max_results: int | None = None,
+                    countries: list[str] | None = None) -> Iterator[dict[str, Any]]:
+        """Yield normalised run rows for one taxon: BioSamples (taxid [+ country]) -> linked experiments -> runs.
+
+        ``countries`` becomes one server-side ``geoLocName`` query each (text match). BioSamples with no geography are therefore not
+        returned for a country search; that is stated in ``self.notes``. ``name`` alone cannot be searched (DDBJ accepts only numeric
+        taxids here): that raises DdbjError instead of falling back to a text search that would silently miss runs."""
+        if taxid is None:
+            raise DdbjError("DDBJ search needs a numeric NCBI taxid (organism names are rejected by the service); "
+                            f"resolve '{name}' to a taxid first" if name else "DDBJ search needs a numeric NCBI taxid")
+        self.notes = []
+        if countries:
+            self.notes.append("DDBJ was searched per country by BioSample geoLocName; BioSamples without a geographic location are not returned")
+        yielded, no_reads, failed_exp = 0, 0, []
+        seen_runs: set[str] = set()
+        for country in (countries or [""]):
+            for bs in self._search_biosamples(int(taxid), country, None):
+                if _xref_truncated(bs, "sra-experiment") or _xref_truncated(bs, "sra-run"):
+                    self.incomplete_reason = self.incomplete_reason or (
+                        f"BioSample {bs.get('identifier')} has more experiment/run cross-references than DDBJ returned")
+                exps = _xrefs(bs, "sra-experiment")
+                if not exps:
+                    no_reads += 1
+                    continue
+                bsf = biosample_attributes(bs)
+                for ex in exps:
+                    try:
+                        entry = self._get(self.opt["experiment_path"].rstrip("/") + "/" + ex, {"includeProperties": "true"})
+                    except DdbjError as exc:
+                        failed_exp.append(f"{ex}: {exc}"[:200])
+                        continue
+                    if not isinstance(entry, dict):
+                        failed_exp.append(f"{ex}: unexpected response")
+                        continue
+                    if _xref_truncated(entry, "sra-run"):
+                        self.incomplete_reason = self.incomplete_reason or f"experiment {ex} has more run cross-references than DDBJ returned"
+                    ef = experiment_fields(entry)
+                    for run in _xrefs(entry, "sra-run"):
+                        if run in seen_runs:
+                            continue
+                        seen_runs.add(run)
+                        row = normalize_run({
+                            "identifier": run, "type": "sra-run", "datePublished": entry.get("datePublished"),
+                            "dateModified": entry.get("dateModified"), "organism": bs.get("organism"),
+                            "collectionDate": bs.get("collectionDate"),
+                            "dbXrefs": entry.get("dbXrefs", []) + [{"identifier": ex, "type": "sra-experiment"}],
+                        })
+                        row.update({k: v for k, v in ef.items() if v})
+                        row.update({k: v for k, v in bsf.items() if v})
+                        row["ddbj_entry"] = {"biosample": bs.get("identifier"), "experiment": ex}
+                        yield row
+                        yielded += 1
+                        if max_results and yielded >= max_results:
+                            self._finish(no_reads, failed_exp)
+                            return
+        self._finish(no_reads, failed_exp)
+
+    def _finish(self, no_reads: int, failed_exp: list[str]) -> None:
+        if no_reads:
+            self.notes.append(f"{no_reads} matching BioSamples have no linked sequencing run (assemblies/other data only)")
+        if failed_exp:
+            self.incomplete_reason = self.incomplete_reason or (
+                f"{len(failed_exp)} experiment records could not be fetched, so their runs are missing (first: {failed_exp[0]})")
 
     def run(self, accession: str) -> dict[str, Any] | None:
         """One run entry by accession. None = the service answered 'no such entry' (HTTP 404); any other failure raises
@@ -216,7 +333,16 @@ class DdbjClient:
 
     def biosample(self, accession: str) -> dict[str, str]:
         try:
-            payload = self.http.get_json(self._url(self.opt["biosample_path"].format(accession=accession)))
+            payload = self.http.get_json(self._url(self.opt["biosample_path"].format(accession=accession)),
+                                         params={"includeProperties": "true"})
         except Exception as exc:  # noqa: BLE001
             raise DdbjError(f"BioSample {accession}: {type(exc).__name__}: {exc}") from exc
         return biosample_attributes(payload if isinstance(payload, dict) else {})
+
+    def experiment(self, accession: str) -> dict[str, str]:
+        try:
+            payload = self.http.get_json(self._url(self.opt["experiment_path"].rstrip("/") + "/" + accession),
+                                         params={"includeProperties": "true"})
+        except Exception as exc:  # noqa: BLE001
+            raise DdbjError(f"experiment {accession}: {type(exc).__name__}: {exc}") from exc
+        return experiment_fields(payload if isinstance(payload, dict) else {})

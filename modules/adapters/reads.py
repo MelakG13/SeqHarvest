@@ -328,7 +328,7 @@ class NcbiSraReadsAdapter(ReadsAdapter):
 
 
 class DdbjReadsAdapter(ReadsAdapter):
-    """DDBJ Search / DRA. UNVERIFIED AGAINST THE LIVE SERVICE (see modules/ddbj_client.py). Records have no FASTQ URL, so
+    """DDBJ Search / DRA (search goes through BioSample; see modules/ddbj_client.py). Records have no FASTQ URL, so
     downloads use the SRA Toolkit route. A failure or an unrecognised response marks this repository failed - it is never
     reported as an empty success and never replaced silently by another repository."""
     name = "ddbj"
@@ -371,11 +371,13 @@ class DdbjReadsAdapter(ReadsAdapter):
         rows: list[dict[str, Any]] = []
         targets: list[tuple[int | None, str]] = [(t, "") for t in taxids] or [(None, n) for n in query.names]
         for taxid, name in targets:
-            rows.extend(client.search_runs(taxid=taxid, name=name, max_results=(query.max_results * 5 if query.max_results else None)))
+            rows.extend(client.search_runs(taxid=taxid, name=name, countries=query.countries,
+                                           max_results=(query.max_results * 5 if query.max_results else None)))
         rows = list({r["run_accession"]: r for r in rows}.values())
         inspected = len(rows)
         self._attach_biosample_metadata(rows, query)
         rows = self._filter(rows, legacy)
+        self.notes.extend(getattr(client, "notes", []) or [])
         if client.incomplete_reason:
             self.notes.append("INCOMPLETE: " + client.incomplete_reason)
         wanted = set(query.countries or [])
@@ -408,7 +410,28 @@ class DdbjReadsAdapter(ReadsAdapter):
                 rows.append(row)
         if rows:
             self._attach_biosample_metadata(rows, SearchQuery(countries=[]))
+            self._attach_experiment_metadata(rows)
         return rows, failed
+
+    def _attach_experiment_metadata(self, rows: list[dict[str, Any]]) -> None:
+        """A DDBJ run entry has no library strategy/platform; they live in the linked experiment. Failures are counted and stated."""
+        client, cache, failed = self._get_ddbj(), {}, 0
+        for row in rows:
+            ex = row.get("experiment_accession", "")
+            if not ex or row.get("library_strategy"):
+                continue
+            if ex not in cache:
+                try:
+                    cache[ex] = client.experiment(ex)
+                except Exception as exc:  # noqa: BLE001
+                    failed += 1
+                    cache[ex] = {}
+                    log.debug("ddbj experiment %s: %s", ex, exc)
+            for k, v in cache[ex].items():
+                if v and not row.get(k):
+                    row[k] = v
+        if failed:
+            self.notes.append(f"INCOMPLETE METADATA: {failed} DDBJ experiment lookups failed; library strategy/platform stay blank for those runs")
 
     def _attach_biosample_metadata(self, rows: list[dict[str, Any]], query: SearchQuery) -> None:
         """DDBJ run entries carry no geography; fetch it from the BioSample record when a geography/date/host filter needs it.
@@ -423,8 +446,8 @@ class DdbjReadsAdapter(ReadsAdapter):
         client = self._get_ddbj()
         for row in rows:
             bs = row.get("biosample_accession", "")
-            if not bs:
-                continue
+            if not bs or row.get("geo_loc_name") or row.get("country") or (row.get("ddbj_entry") or {}).get("biosample"):
+                continue                       # already filled from the BioSample search, or nothing to look up
             if bs not in cache:
                 if len(cache) >= cap:
                     skipped += 1
