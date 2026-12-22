@@ -82,6 +82,6 @@ download:
   gzip_command: gzip
 
 output:
-  base_dir: results/global-raw-reads
+  base_dir: global-raw-reads
   log_dir: logs
   directory_structure: "{continent}/{country}/{organism}/FASTQ"

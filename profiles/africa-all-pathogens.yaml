@@ -83,6 +83,6 @@ download:
   gzip_command: gzip
 
 output:
-  base_dir: results/africa-all-pathogens
+  base_dir: africa-all-pathogens
   log_dir: logs
   directory_structure: "{continent}/{country}/{organism}/FASTQ"
