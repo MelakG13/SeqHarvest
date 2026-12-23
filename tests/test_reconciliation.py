@@ -741,3 +741,15 @@ def test_real_lookups_are_batched_paced_and_retry_after_a_429_using_the_clients_
     assert max(q.count("ERR") for q in batches) <= 40
 
 
+
+
+def test_nothing_to_reconcile_is_not_reported_as_an_incomplete_reconciliation(monkeypatch, tmp_path):
+    """Live case 2026-12-23: ENA and DDBJ both found all 3 runs, so no run was in exactly one repository."""
+    ddbj = [rec("DDBJ", f"R{i}", sample=f"SAMN{i}") for i in range(3)]
+    install(monkeypatch, {"ena": fake("ena", _rows(3)), "ddbj": fake("ddbj", ddbj), "ncbi_sra": fake("ncbi_sra")})
+    assert workflow.run(cfg(tmp_path, repositories=["ena", "ddbj"]), metadata_only=True) == 0
+    s = summary(tmp_path)
+    r = s["reconciliation"]
+    assert r["complete"] is True and r["incomplete_reason"] == "" and r["lookups_sent"] == 0
+    assert "Nothing to reconcile" in r["statement"] and s["completeness"]["reconciliation_complete"] is True
+    assert "RECONCILIATION INCOMPLETE" not in s["completeness"]["statement"]

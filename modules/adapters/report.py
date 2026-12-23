@@ -33,9 +33,24 @@ def count_unusable_dates(store, column: str = "collection_date", where: str = ""
     return n
 
 
+_SECRET_KEY = __import__("re").compile(r"(?i)(api[_-]?key|apikey|token|secret|password|passwd|credential|authorization)")
+
+
+def redact_config(value: Any) -> Any:
+    """Copy of a nested options structure with every credential-looking value replaced by '***' (summaries are shared)."""
+    if isinstance(value, dict):
+        return {k: ("***" if _SECRET_KEY.search(str(k)) and v not in (None, "") else redact_config(v)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_config(v) for v in value]
+    return value
+
+
 def effective_query(q: SearchQuery) -> dict[str, Any]:
-    """The query as it is actually applied: a policy that has nothing to act on is not listed as if it were a filter."""
+    """The query as it is actually applied: a policy that has nothing to act on is not listed as if it were a filter.
+    Adapter options (`extra`) can contain API keys, so they are redacted: this dict is written to the shared summary."""
     d = {k: v for k, v in q.__dict__.items() if v not in (None, [], {}, False)}
+    if "extra" in d:
+        d["extra"] = redact_config(d["extra"])
     if not (q.collection_start or q.collection_end or q.submission_start or q.submission_end or q.update_start or q.update_end):
         d.pop("missing_dates", None)          # only meaningful with a date range
     if q.countries is None:

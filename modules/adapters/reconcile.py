@@ -72,6 +72,7 @@ def reconcile(store, query: SearchQuery, cfg: dict[str, Any], searched: dict[str
     summary["single_repository_runs"] = total
     if not total:
         summary["skipped"] = "no run was found in exactly one repository"
+        summary["nothing_to_reconcile"] = True        # not a gap: every run was already confirmed by the query itself
         return summary
     cap = s.get("max_accessions")
     if cap and total > int(cap):
@@ -234,8 +235,9 @@ def reconciliation_report(store, recon: dict[str, Any] | None, status: dict[str,
         "not_checked_at_all": {"runs": unchecked},
         "repositories_that_could_not_be_checked": uncheckable,
         "per_target": recon.get("targets", {}),
-        "complete": bool(recon.get("enabled")) and not recon.get("skipped") and recon.get("complete", True),
-        "incomplete_reason": recon.get("skipped") or recon.get("incomplete_reason", ""),
+        "complete": bool(recon.get("enabled")) and (not recon.get("skipped") or bool(recon.get("nothing_to_reconcile")))
+                    and recon.get("complete", True),
+        "incomplete_reason": "" if recon.get("nothing_to_reconcile") else (recon.get("skipped") or recon.get("incomplete_reason", "")),
         "lookups_sent": sum(t.get("lookups_sent", 0) for t in recon.get("targets", {}).values()),
         "served_from_cache": sum(t.get("from_cache", 0) for t in recon.get("targets", {}).values()),
         "statement": statement,
@@ -245,6 +247,8 @@ def reconciliation_report(store, recon: dict[str, Any] | None, status: dict[str,
 def _statement(recon, confirmed, not_located, partly, unchecked, uncheckable) -> str:
     if not recon.get("enabled"):
         return "Reconciliation was not run."
+    if recon.get("nothing_to_reconcile"):
+        return "Nothing to reconcile: every run was already found in two or more repositories by the query itself."
     if recon.get("skipped"):
         return f"Reconciliation was skipped: {recon['skipped']}."
     parts = [f"{confirmed} run(s) found by the query in one repository were also located in another by accession."]

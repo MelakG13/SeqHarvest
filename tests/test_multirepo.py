@@ -471,3 +471,41 @@ def test_failed_preferred_copy_is_retried_through_the_other_repository_and_nothi
     assert n == 1 and got["NCBI_SRA"].download_status == "DOWNLOADED" and got["NCBI_SRA"].preferred
     assert got["ENA"].download_status.startswith("SKIPPED_DUPLICATE") and "HTTP 404" in got["ENA"].download_status and "NCBI_SRA" in got["ENA"].download_status
     store.close()
+
+
+def test_summary_query_never_contains_api_keys():
+    from modules.adapters.report import effective_query, redact_config
+    q = SearchQuery(names=["x"], extra={"ncbi_datasets": {"api_key": "SECRETVALUE", "page_size": 5}, "ena": {"token": "T"}})
+    out = json.dumps(effective_query(q))
+    assert "SECRETVALUE" not in out and '"T"' not in out and '"page_size": 5' in out and "***" in out
+    assert q.extra["ncbi_datasets"]["api_key"] == "SECRETVALUE"            # the live options are not changed
+    assert redact_config({"api_key": ""}) == {"api_key": ""}               # nothing to hide, nothing invented
+
+
+def test_collection_year_summary_ignores_non_date_text(tmp_path):
+    store = RecordStore(tmp_path / "r.sqlite")
+    for i, d in enumerate(["2021-05-01", "2021", "missing", "not collected", "", "1999-01"]):
+        store.add_many([StandardRecord(repository="ENA", accession=f"ERR{i}", data_type="raw_reads", collection_date=d)], "ena")
+    years = store.group_counts("CASE WHEN collection_date GLOB '[12][0-9][0-9][0-9]*' THEN substr(collection_date,1,4) ELSE '' END")
+    assert years == {"2021": 2, "Unknown": 3, "1999": 1} and "miss" not in years and "not " not in years
+
+
+def test_exclude_accession_leaves_every_copy_out_of_scope_without_deleting(tmp_path):
+    store = RecordStore(tmp_path / "x.sqlite")
+    for repo in ("ENA", "DDBJ"):
+        store.add_many([StandardRecord(repository=repo, accession="ERR1", data_type="raw_reads"),
+                        StandardRecord(repository=repo, accession="ERR2", data_type="raw_reads")], repo.lower())
+    assert store.drop_accessions({"ERR1", "ERR9"}) == 2
+    assert store.scalar("SELECT COUNT(*) FROM records WHERE in_scope=1") == 2
+    assert store.scalar("SELECT COUNT(*) FROM records") == 4 and store.drop_accessions(set()) == 0
+
+
+def test_exclude_accession_end_to_end_is_reported_and_keeps_the_rest(monkeypatch, tmp_path):
+    ena = [_country(_rec("ENA", "R1", "S1", url="ftp://x/R1.fq.gz")), _country(_rec("ENA", "R2", "S2", url="ftp://x/R2.fq.gz"))]
+    _install(monkeypatch, {"ena": _fake_repo("ena", "ENA", ena), "ncbi_sra": _fake_repo("ncbi_sra", "NCBI_SRA", []),
+                           "ddbj": _fake_repo("ddbj", "DDBJ", [])})
+    cfg = _cfg(tmp_path, repositories=["ena"], exclude_accessions=["R2", "NOPE"])
+    assert workflow.run(cfg, metadata_only=True) == 0
+    s = json.loads((tmp_path / "reports" / "retrieval_summary.json").read_text())
+    assert s["per_repository"]["ena"]["records"] == 1 and s["unique_accessions"] == 1
+    assert s["user_exclusions"] == {"NOPE": "requested, but not in this search", "R2": "excluded by --exclude-accession"}

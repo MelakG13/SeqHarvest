@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased - 2026-12-23 (summary hygiene)
+### Fixed
+- **"RECONCILIATION INCOMPLETE" shown when there was nothing to reconcile.** If every run was already found in two or more repositories by the query (live: ENA + DDBJ, 3 runs), reconciliation was reported incomplete. It is now reported complete with the statement "Nothing to reconcile".
+- **API key written to `retrieval_summary.json`.** The summary's `query.extra` copied the adapter options, including the NCBI API key. Credential-looking values (`api_key`, `token`, `secret`, `password`, ...) are now replaced by `***` in the summary; the live options are unchanged. Summaries written before this fix, from a run that had `NCBI_API_KEY` set, contain the key: regenerate the key at NCBI and delete or redact those files.
+- **New `--exclude-accession`** (repeatable or comma-separated): leaves the listed run/assembly accessions out of the scope in every repository, before reconciliation and download. Nothing is deleted; the summary lists them under `user_exclusions` (and says when an accession was not in the search). Use it for records you decide against, for example a run whose taxonomy differs between ENA and NCBI.
+- `by_collection_year` counted free text such as "missing" under the year `miss`; only values that start with a four-digit year are counted, everything else is `Unknown`.
+
 ## Unreleased - 2026-12-22 (DDBJ search fixed against the live API)
 ### Fixed
 - **DDBJ search returned HTTP 422** (`taxonomyId` is not a parameter of `/entries/sra-run/`). Live probes on the workstation showed the run endpoint cannot be searched by taxon at all (`organism`, `geoLocName`, `libraryStrategy` return 0 for every value, e.g. human and *E. coli* too) and that run entries carry no organism, platform, country or date. DDBJ discovery now goes **BioSample** (numeric `organism` taxid, optional `geoLocName` per country, `cursor` paging) -> linked **sra-experiment** (library strategy/source/selection/layout, platform, instrument) -> runs. A bare organism *name* is refused (DdbjError) instead of falling back to a text search that misses runs.

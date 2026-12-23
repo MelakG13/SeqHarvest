@@ -170,6 +170,18 @@ class RecordStore:
         self.db.commit()
         return cur.rowcount
 
+    def drop_accessions(self, accessions: set[str]) -> int:
+        """Take the listed accessions (every repository's copy) out of the current scope (nothing is deleted)."""
+        accessions = list(accessions)
+        if not accessions:
+            return 0
+        self.db.execute("CREATE TEMP TABLE IF NOT EXISTS _drop (a TEXT PRIMARY KEY)")
+        self.db.execute("DELETE FROM _drop")
+        self.db.executemany("INSERT OR IGNORE INTO _drop VALUES (?)", [(a,) for a in accessions])
+        cur = self.db.execute("UPDATE records SET in_scope=0 WHERE in_scope=1 AND accession IN (SELECT a FROM _drop)")
+        self.db.commit()
+        return cur.rowcount
+
     # ---------------------------------------------------------------- reading
     def _record(self, row: sqlite3.Row) -> StandardRecord:
         d = {c: row[c] for c in _COLS}

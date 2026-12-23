@@ -70,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="ask ENA to return only runs whose country matches (much faster for a continent or country; auto = bounded searches only). "
                         "Runs ENA holds no country for are then not seen unless a publication-evidence file is used with false.")
     p.add_argument("--country-chunk-size", type=int, help="countries per ENA request when the pre-filter is on (default 6)")
+    p.add_argument("--exclude-accession", action="append", dest="exclude_accessions",
+                   help="Leave these run/assembly accessions out (repeatable or comma-separated); listed in the summary as user exclusions.")
     p.add_argument("--accession", action="append", dest="accessions", help="Keep only these accessions after search (small controlled downloads, re-tries).")
     p.add_argument("--max-results", type=int)
     p.add_argument("--output-dir")
@@ -130,6 +132,8 @@ def load_config(args: argparse.Namespace) -> dict[str, Any]:
     if args.reconcile: cfg.setdefault("reconciliation", {})["enabled"] = args.reconcile == "on"
     if args.expand_discovery: cfg.setdefault("expanded_discovery", {})["enabled"] = True
     if args.accessions: cfg["accessions"] = args.accessions
+    if args.exclude_accessions:
+        cfg["exclude_accessions"] = [a.strip() for item in args.exclude_accessions for a in str(item).split(",") if a.strip()]
     if args.read_sources: cfg["read_sources"] = [canonical(x) for x in args.read_sources]
     if args.platforms: cfg["search"]["platforms"] = args.platforms
     if args.ena_lookup_batch_size: cfg["search"]["ena_lookup_batch_size"] = args.ena_lookup_batch_size
@@ -249,6 +253,13 @@ def _run_store(cfg, query, adapters, repos, mode, store: RecordStore, out: Path,
         found = {r["accession"] for r in store.db.execute("SELECT accession FROM records WHERE in_scope=1")}
         if wanted - found:
             log.warning("Requested accessions not found by this search: %s", sorted(wanted - found))
+    store.excluded_accessions = {}
+    if cfg.get("exclude_accessions"):
+        drop = {str(a) for a in cfg["exclude_accessions"]}
+        present = {r["accession"] for r in store.db.execute("SELECT accession FROM records WHERE in_scope=1")}
+        store.drop_accessions(drop)
+        store.excluded_accessions = {a: ("excluded by --exclude-accession" if a in present else "requested, but not in this search") for a in sorted(drop)}
+        log.info("User exclusions: %d accessions left out (%d were in the search)", len(drop), len(drop & present))
     store.reconciliation_summary = _reconcile(cfg, query, adapters, store, out)
     store.expansion_summary = _expand(cfg, query, adapters, store, out)
     priority = cfg.get("repository_priority") or DEFAULT_PRIORITY
@@ -603,12 +614,13 @@ def _summary_dict(store, errors, query, repos, status, mode, plan, usage, g, tot
         "unique_biosamples": store.scalar(f"SELECT COUNT(DISTINCT biosample_accession) FROM records {store._w(BIOS)}"),
         "by_repository": g("repository"), "by_pathogen": g("pathogen"),
         "by_country": g("country"), "by_continent": g("continent"),
-        "by_data_type": g("data_type"), "by_collection_year": g("substr(collection_date,1,4)"),
+        "by_data_type": g("data_type"), "by_collection_year": g("CASE WHEN collection_date GLOB '[12][0-9][0-9][0-9]*' THEN substr(collection_date,1,4) ELSE '' END"),
         "by_download_status": g("download_status"),
         "estimated_download_bytes": store.scalar(f"SELECT COALESCE(SUM(file_size),0) FROM records {store._w(READS_PREF)}"),
         "estimated_total_bases": store.scalar(f"SELECT COALESCE(SUM(genome_length),0) FROM records {store._w(PREF)}"),
         "records_with_missing_country": store.count("country IS NULL OR country = ''"),
         "records_with_missing_collection_date": count_unusable_dates(store),
+        "user_exclusions": dict(getattr(store, "excluded_accessions", {}) or {}),
         "query": effective_query(query),
         "filters": filter_report(query, status or {}),
         **repository_report(store, status or {}, query, repos, mode or {}),
