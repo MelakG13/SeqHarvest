@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased - 2026-12-24 (download run killed by "database is locked")
+### Fixed
+- **A full download run aborted with `sqlite3.OperationalError: database is locked`** (live, Africa *A. baumannii*, 16 download threads, about 8.5 h in; 11 earlier runs had already been marked `FAILED: database is locked`). Cause: the per-run status database (`runs.sqlite`) used SQLite's default journal mode with a full flush on every commit, so under heavy disk load a writer could wait longer than the 30 s busy timeout. It now uses WAL with `synchronous=NORMAL` and a 120 s timeout (the record store already did). This is the likely cause, judged from the code; the lock itself was not reproduced on the workstation.
+- **Recording a failed run could end the whole run.** The handler that marks a run `FAILED` wrote to the same database and, if that also failed, raised out of the download loop. A database error there is now logged, the run is still reported as failed, and it is retried the next time the same command is started.
+### Tests
+- Two new tests (WAL plus 16 concurrent writers; failure bookkeeping errors do not abort the batch). Both fail on the previous code. 409 tests.
+
 ## Unreleased - 2026-12-23 (summary hygiene)
 ### Fixed
 - **"RECONCILIATION INCOMPLETE" shown when there was nothing to reconcile.** If every run was already found in two or more repositories by the query (live: ENA + DDBJ, 3 runs), reconciliation was reported incomplete. It is now reported complete with the statement "Nothing to reconcile".

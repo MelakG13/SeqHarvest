@@ -554,10 +554,18 @@ class RunDatabase:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.path)
+        connection = sqlite3.connect(self.path, timeout=120)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA busy_timeout = 30000")
+        connection.execute("PRAGMA busy_timeout = 120000")
+        # Many download threads write status at once. WAL lets readers and one writer overlap and makes commits
+        # cheap, so a slow disk (large downloads in progress) no longer stalls writers past the busy timeout.
+        # The mode is stored in the file; if it cannot be switched right now the database simply stays as it is.
+        try:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.execute("PRAGMA synchronous = NORMAL")
+        except sqlite3.OperationalError:
+            pass
         try:
             yield connection
             connection.commit()

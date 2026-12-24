@@ -9,6 +9,7 @@ import hashlib
 import logging
 import json
 import os
+import sqlite3
 import re
 import shutil
 import threading
@@ -1236,10 +1237,19 @@ class FastqDownloadManager:
                     )
                     error_msg = f"{type(exc).__name__}: {exc}"
                     if accession:
-                        self.database.set_download(accession, "failed", [], error_msg, [])
-                        self.database.record_statuses(
-                            [(accession, "FAILED", {"error": error_msg})]
-                        )
+                        # Recording the failure must never end the whole run: if the status database is busy,
+                        # the run is still returned as failed (and is retried next time it is started).
+                        try:
+                            self.database.set_download(accession, "failed", [], error_msg, [])
+                            self.database.record_statuses(
+                                [(accession, "FAILED", {"error": error_msg})]
+                            )
+                        except sqlite3.Error as db_exc:
+                            logging.getLogger("WGSDataPipeline").error(
+                                "Could not record the failure of %s in the status database (%s); "
+                                "the run is reported as failed and will be retried on the next start.",
+                                accession, db_exc,
+                            )
                     ordered_results[idx] = {
                         "run_accession": accession,
                         "status": "failed",

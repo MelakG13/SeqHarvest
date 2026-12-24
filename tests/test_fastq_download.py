@@ -855,3 +855,41 @@ def test_sra_converted_files_are_registered_in_physical_file_manifest(tmp_path):
     assert len(manifest) == 2
     assert {entry["status"] for entry in manifest} == {"downloaded"}
     assert {entry["path"] for entry in manifest} == set(paths)
+
+
+def test_run_database_uses_wal_and_survives_concurrent_writers(tmp_path):
+    import concurrent.futures
+
+    database = RunDatabase(tmp_path / "runs.sqlite")
+    with database._connect() as connection:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+
+    def write(i):
+        accession = f"ERR{i}"
+        database.set_download(accession, "downloading", [], "", [], source="ENA")
+        database.record_statuses([(accession, "DOWNLOADING", None)])
+        database.set_download(accession, "downloaded", [f"/x/{accession}.fastq.gz"], "", ["md5"], source="ENA")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+        list(pool.map(write, range(200)))
+    assert database.get_download("ERR199")["status"] == "downloaded"
+    assert database.get_download("ERR0")["status"] == "downloaded"
+
+
+def test_database_error_while_recording_a_failure_does_not_abort_the_batch(tmp_path, monkeypatch):
+    database = RunDatabase(tmp_path / "runs.sqlite")
+    manager = FastqDownloadManager(tmp_path / "out", database, threads=2)
+
+    def boom(record):
+        raise sqlite3.OperationalError("database is locked")
+
+    def locked(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(manager, "download_run", boom)
+    monkeypatch.setattr(database, "set_download", locked)
+    monkeypatch.setattr(database, "record_statuses", locked)
+    results = manager.download_all([{"run_accession": "ERR1"}, {"run_accession": "ERR2"}])
+
+    assert sorted(r["run_accession"] for r in results) == ["ERR1", "ERR2"]
+    assert all(r["status"] == "failed" and "database is locked" in r["error"] for r in results)
