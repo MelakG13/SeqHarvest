@@ -152,6 +152,27 @@ Real, by hand from the workstation (not the sandbox, which cannot reach DDBJ): t
 ## 5g. First real download from the workstation (2026-12-23)
 `--accession ERR10430241 --accession ERR10430244 --accession ERR10430282` (A. baumannii, Algeria, WGS, ENA direct FASTQ, paired): all three `DOWNLOADED`, each file validated after download (FASTQ read counts 1,221,994 / 1,550,632 / 1,511,088, byte counts as received; 810 MB in total, about 1-2.5 MB/s per file with 16 download threads allowed). **Two real transient failures were recovered:** `Connection refused` from ftp.sra.ebi.ac.uk (retried after 1 s, succeeded) and an **HTTP 403** from ENA (retried once as "403 without transient evidence", succeeded). This is the first live 403 observed; it is evidence that the retry rule works for an intermittent 403, not a test of persistent 403 or 429 handling (still fixtures only). **Independently verified by the user with `md5sum`: all six files (ERR10430241, ERR10430244, ERR10430282, `_1` and `_2`) equal the md5 values ENA's portal API publishes (`fastq_md5`).** Not validated: DDBJ/SRA-Toolkit-route download in this run, a full-scale download.
 
+## 5h. Full download: *A. baumannii* WGS raw reads, 54 African states (2026-12-23 to 26, workstation)
+**Real run, not simulated.** `--repository ena,ddbj --library-strategy WGS --exclude-accession SRR37101843`, 949 unique runs (930 BioSamples). Started with 16 download threads (about 15:04 on 12-23), resumed after a crash with 12 threads. Finished with exit status 0.
+
+**Result (read from `runs.sqlite` and the disk by read-only scripts):** all 949 runs `downloaded`, 0 failed, 0 missing or empty files. 637 runs came through ENA (1,222 files), 312 through the **SRA Toolkit route** (`prefetch` + `fasterq-dump` + `pigz`; 589 files). Library layout from ENA's portal (`library_layout`) against files per run: 0 mismatches (585 + 277 paired runs with 2 files, 52 + 35 single-end runs with 1 file).
+
+**What is verified**
+- ENA files: every file was compared with ENA's published `fastq_md5` at download time and a second time afterwards from the recorded checksums: 1,222 of 1,222 equal, 0 differ. At the 12-24 morning audit, 24 distinct files had failed the md5 check after assembly (the broken-stream and offset-resume path); they were set aside as `*.part-invalid` (kept, never deleted) and all 24 had a replacement (21 through ENA with a passing md5, 3 through the SRA route). The evening inventory counted about 27 quarantined files; the extra ones were not examined individually.
+- Every file passed the pipeline's FASTQ structure and read-count validation.
+
+**What is NOT verified**
+- The ENA files were not re-read after download (the recorded md5 is the one computed when the download finished). A full re-hash with `md5sum -c` is still to do.
+- The 312 SRA-route runs (about a third) can only be validated structurally: the converted FASTQ is not byte-comparable to ENA's. Do not describe them as checksum-verified.
+- Persistent 403 and 429 handling, Nextflow, Docker and Apptainer were not exercised.
+
+**Faults found and fixed during this run**
+- The first ENA-only run **aborted with `sqlite3.OperationalError: database is locked`** under 16 threads (11 runs had already been marked failed with the same error). The per-run status database used the default journal mode; it now uses WAL, and a database error while recording a failure no longer ends the run (two tests; CHANGELOG 2026-12-24). The lock itself was not reproduced; the cause is the most likely one from the code, not a proven one.
+- **ENA cuts streams every few minutes and sometimes refuses connections** at 16 and at 12 threads (hundreds of `Connection refused` / `IncompleteRead` lines). Resume from the saved offset worked, but the retry budget counts progress-making attempts as failures, so many runs ran out of attempts and fell back to the SRA route (204 runs after the first 8 hours, 312 at the end). This is a known weakness; a progress-aware retry limit is proposed, not implemented.
+- The machine was not idle: the output sat on a RAID5 array running degraded (3 of 4 disks) and a Kraken2 job was reading the same array, so throughput was low (15 MB/s for the pipeline at one point). Speeds in this section say nothing about the pipeline itself.
+
+**Leftovers.** 92 valid-looking `.fastq.gz` files (20.7 GB) from abandoned routes remain next to the final files and are not listed in the database (84 ENA copies for runs that finished through the SRA route, 8 the other way). Use the metadata TSV or `runs.sqlite`, not a folder glob, to list final files.
+
 ## 6. Nextflow and containers: UNTESTED
 See [NEXTFLOW.md](NEXTFLOW.md). Not executed: `main.nf`, `nextflow.config` (standard profile, resources, process execution, input validation, `-resume`, output publication),
 Docker image, Apptainer image. Tested only: `merge_dedup.py` and the CLI commands the processes call.
